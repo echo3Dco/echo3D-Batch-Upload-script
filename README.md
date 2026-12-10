@@ -25,8 +25,7 @@ The default endpoint is pointed at: `https://disney-api.echo3d.com/upload`
 
 1. Register for a FREE account at echo3D.
 2. Get your API key.
-3. Get your user authentication key (`userKey`).
-4. Get your security key, only if security is enabled on the collection.
+3. Create an API client in the echo3D console (Collections & Sharing → Security → API clients) to get a `client_id` and `client_secret`. The secret is shown only once, so store it securely. See [OAuth Authentication](https://docs.echo3d.com/api/oauth-authentication).
 
 ## Running Instructions
 
@@ -38,15 +37,14 @@ The default endpoint is pointed at: `https://disney-api.echo3d.com/upload`
 
 4. Run the command as follows:
    
-   `python upload.py [BODY_ARGS] --key [API_KEY] --email [EMAIL] --user-key [USER_KEY] --sec-key [SECURITY_KEY]`
+   `python upload.py [BODY_ARGS] --key [API_KEY] --client-id [CLIENT_ID] --client-secret [CLIENT_SECRET]`
 
    where
    
    * `[BODY_ARGS]` is the path to your csv file that contains all other arguments needed for making a POST request to echo3D API. Check out the `template.csv`. Omit this when using `--path`.
    * `[API_KEY]` is your Echo3D API key
-   * `[EMAIL]` is the registered email of your echo3D account
-   * `[USER_KEY]` is your user authentication key
-   * `[SECURITY_KEY]` is your security key. Omit `--sec-key` if security is not enabled on the collection.
+   * `[CLIENT_ID]` is your API client ID
+   * `[CLIENT_SECRET]` is your API client secret
 
    Optional flags:
    
@@ -97,7 +95,7 @@ Here is an upload API examples using this script:
 
 1. Uploading a model asset on a surface target from local storage:
 
-    `python upload.py template.csv --key abc-defg-123 --email yourname@gmail.com --user-key YOUR_USER_KEY --sec-key abc123456789`
+    `python upload.py template.csv --key abc-defg-123 --client-id YOUR_CLIENT_ID --client-secret YOUR_CLIENT_SECRET`
 
     where `template.csv` is as follows:
 
@@ -124,7 +122,7 @@ Here is an upload API examples using this script:
 
 2. Uploading a zipped Maya package with a hero file:
 
-    `python upload.py maya.csv --key YOUR_API_KEY --email you@studio.com --user-key YOUR_USER_KEY --allow-duplicate`
+    `python upload.py maya.csv --key YOUR_API_KEY --client-id YOUR_CLIENT_ID --client-secret YOUR_CLIENT_SECRET --allow-duplicate`
 
     where `maya.csv` is as follows:
 
@@ -138,7 +136,7 @@ Here is an upload API examples using this script:
 
 3. Uploading every file in a folder (including zipped Maya packages) with default console settings:
 
-    `python upload.py --path /path/to/your/maya_zips --key YOUR_API_KEY --email you@studio.com --user-key YOUR_USER_KEY --allow-duplicate`
+    `python upload.py --path /path/to/your/maya_zips --key YOUR_API_KEY --client-id YOUR_CLIENT_ID --client-secret YOUR_CLIENT_SECRET --allow-duplicate`
 
     `--path` can also point at a single file. No CSV is required. Each file is uploaded with the same default `uploadSettingsJsonString` the console sends. Leave `hero_file` to the worker: zipped Maya packages are treated as models, and the worker picks the root `.ma` / `.mb`. Use a CSV when you need to set `hero_file` per zip.
 

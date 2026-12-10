@@ -34,8 +34,9 @@ VALID_ARGUMENTS = {
     'url_video',
 }
 FILE_PATH_ARGS_NAME = {'asset_file', 'file', 'file_csv', 'file_image'}
-SCRIPT_VERSION = '1.0.2.0'
+SCRIPT_VERSION = '1.0.3.0'
 UPLOAD_URL = 'https://disney-api.echo3d.com/upload'
+TOKEN_URL = 'https://disney-api.echo3d.com/oauth/token'
 PRESIGNED_URL = 'https://h73p4taa29.execute-api.us-east-1.amazonaws.com/default/disney-getPresignedPutUrlMultipart'
 
 MiB = 1024 * 1024
@@ -105,14 +106,8 @@ def main():
              'Omit this when using --path',
     )
     parser.add_argument('--key', dest='api_key', required=True, help='Your Echo3D API key')
-    parser.add_argument('--email', required=True, help='Your user email')
-    parser.add_argument('--user-key', dest='user_key', required=True, help='Your user authentication key')
-    parser.add_argument(
-        '--sec-key',
-        dest='sec_key',
-        default='',
-        help='Your Echo3D security key. Only if enabled through the security page',
-    )
+    parser.add_argument('--client-id', required=True, help='Your Echo3D API client ID')
+    parser.add_argument('--client-secret', required=True, help='Your Echo3D API client secret')
     parser.add_argument('--api-url', default=UPLOAD_URL, help='Upload endpoint URL')
     parser.add_argument(
         '--allow-duplicate',
@@ -162,7 +157,7 @@ def main():
         print("Dry run: no files were uploaded.")
         return 0
 
-    post(file_list, args)
+    post(file_list, args, get_access_token(args))
     print("All upload queries have been processed by Echo3D API. An out.json file storing API returned status code and "
           "results is generated")
 
@@ -211,9 +206,7 @@ def build_body_form_data_from_path(args):
 
     file_list = []
     for path in paths:
-        data = {'key': args.api_key, 'email': args.email, 'userKey': args.user_key}
-        if args.sec_key:
-            data['secKey'] = args.sec_key
+        data = {'key': args.api_key}
         files = {'file': open(path, 'rb')}
         if not append_file_upload(file_list, args, files, data):
             print("Above error was detected for file '%s'. You need to resolve it before continuing "
@@ -261,9 +254,7 @@ def build_body_form_data(args):
                 csv_line += 1
                 continue
 
-            data = {'key': args.api_key, 'email': args.email, 'userKey': args.user_key}
-            if args.sec_key:
-                data['secKey'] = args.sec_key
+            data = {'key': args.api_key}
             files = {}
             hero_file = None
 
@@ -591,8 +582,18 @@ def upload_to_storage(file_path, api_key, name):
     return body['Key']
 
 
+# Exchange the API client credentials for an OAuth access token
+def get_access_token(args):
+    response = http.post(TOKEN_URL, data={'grant_type': 'client_credentials'},
+                         auth=(args.client_id, args.client_secret))
+    if not response.ok:
+        print("[AUTH ERROR] Could not get an access token (%d): %s" % (response.status_code, response.text[:500]))
+        exit(-1)
+    return response.json()['access_token']
+
+
 # Invoke Echo3D API for POST request
-def post(file_list, args):
+def post(file_list, args, access_token):
     results = []
     for form_data in file_list:
         filename = form_data['data'].get('filename') or form_data['data'].get('url') or ''
@@ -613,7 +614,7 @@ def post(file_list, args):
                 print("Uploading %s ..." % filename)
             files = {key: (None, str(value)) for key, value in form_data['data'].items()}
             files.update(form_data['files'])
-            r = http.post(args.api_url, files=files)
+            r = http.post(args.api_url, files=files, headers={'Authorization': 'Bearer ' + access_token})
             result = {'filename': filename, 'status_code': r.status_code, 'response_text': r.text}
             print(r.status_code, r.text[:500])
         except requests.RequestException as error:
