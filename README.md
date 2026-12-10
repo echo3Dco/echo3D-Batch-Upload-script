@@ -4,6 +4,8 @@
 
 This repository contains a publishable python script to batch upload models into echo3D. It feeds in arguments from parsing and csv file, and automatically make a POST request to Echo3D upload API.
 
+The default endpoint is pointed at: `https://disney-api.echo3d.com/upload`
+
 ## Requirements
 
 * `Python 3.8.16`
@@ -23,7 +25,7 @@ This repository contains a publishable python script to batch upload models into
 
 1. Register for a FREE account at echo3D.
 2. Get your API key.
-3. Get your security key.
+3. Create an API client in the echo3D console (Collections & Sharing → Security → API clients) to get a `client_id` and `client_secret`. The secret is shown only once, so store it securely. See [OAuth Authentication](https://docs.echo3d.com/api/oauth-authentication).
 
 ## Running Instructions
 
@@ -35,14 +37,22 @@ This repository contains a publishable python script to batch upload models into
 
 4. Run the command as follows:
    
-   `python upload.py [API_KEY] [SECURITY_KEY] [EMAIL] [BODY_ARGS]`
+   `python upload.py [BODY_ARGS] --key [API_KEY] --client-id [CLIENT_ID] --client-secret [CLIENT_SECRET]`
 
    where
    
+   * `[BODY_ARGS]` is the path to your csv file that contains all other arguments needed for making a POST request to echo3D API. Check out the `template.csv`. Omit this when using `--path`.
    * `[API_KEY]` is your Echo3D API key
-   * `[SECURITY_KEY]` is your security key
-   * `[EMAIL]` is the registered email of your echo3D account
-   * `[BODY_ARGS]` is the path to your csv file that contains all other arguments needed for making a POST request to echo3D API. Check out the `template.csv`. 
+   * `[CLIENT_ID]` is your API client ID
+   * `[CLIENT_SECRET]` is your API client secret
+
+   Optional flags:
+   
+   * `--path` — path to a file, or a folder of files, to upload with default settings (no CSV)
+   * `--dry-run` — validate inputs and print the request preview without uploading
+   * `--allow-duplicate` — allow duplicate uploads for every row
+   * `--wait-for-processing` — wait up to 5 minutes per file for processing (default is `noProcessingWait=true`)
+   * `--api-url` — override the endpoint (defaults to `https://disney-api.echo3d.com/upload`)
 
 5. If no errors are raised, an `out.json` file will be generated showing the status code and Echo3D API responded text for each uploaded entry. 
 
@@ -63,15 +73,19 @@ If errors are detected above, the script will print the corresponding error mess
 
 Here is a list of valid and possibly required arguments: 
 
-`['target_type', 'asset_file', 'url_image', 'url_video', 'file_image', 'text_geolocation', 'longitude', 'latitude', 'file_cvs']`
+`['target_type', 'asset_file', 'hero_file', 'url_image', 'url_video', 'file_image', 'text_geolocation', 'longitude', 'latitude', 'file_csv']`
 
-By default, `template.csv` contains all these arguments as CSV headers. 
+Also accepted: `file` (alias of `asset_file`), `url` (alias of `url_video`), `filename`, `data`, and `allow_duplicate`.
+
+By default, `template.csv` contains the arguments above as CSV headers. 
 
 The `template.csv` file supports multiple uploads. To do so, add rows where each row corresponds to a separate uploaded file. When adding a row for each file, if an argument is not required, simply leave it blank. 
 
 For arguments that require a file upload, you need to specify the path to your file. 
 
 This script can automatically calculate the hologram asset type based on the file extension of the uploaded file from the `asset_file` field. If you want to upload a model asset file, specify the filepath under `asset_file`. 
+
+`hero_file` is optional and only used for zipped Maya packages. It should be the same filename you would type in the console hero-file field (e.g. `Hero.ma`). Leave it blank to let the worker pick the root Maya file.
 
 For more details about these argument fields other than `asset_file`, please check out https://docs.echo3d.com/upload.
 
@@ -81,11 +95,11 @@ Here is an upload API examples using this script:
 
 1. Uploading a model asset on a surface target from local storage:
 
-    `python upload.py abc-defg-123 abc123456789 yourname@gmail.com template.csv`
+    `python upload.py template.csv --key abc-defg-123 --client-id YOUR_CLIENT_ID --client-secret YOUR_CLIENT_SECRET`
 
     where `template.csv` is as follows:
 
-   |target_type|asset_file                          |url_image|url_video|file_image|text_geolocation|longitude|latitude|file_cvs|
+   |target_type|asset_file                          |url_image|url_video|file_image|text_geolocation|longitude|latitude|file_csv|
    |-----------|------------------------------------|---------|---------|----------|----------------|---------|--------|--------|
    |2          |/path/to/your/file/example1.glb     |         |         |          |                |         |        |        |
    |2          |/path/to/your/file/example2.obj     |         |         |          |                |         |        |        |
@@ -106,4 +120,23 @@ Here is an upload API examples using this script:
 
     As shown, you can skip header arguments that are completely unused throughout the entire CSV file. 
 
+2. Uploading a zipped Maya package with a hero file:
+
+    `python upload.py maya.csv --key YOUR_API_KEY --client-id YOUR_CLIENT_ID --client-secret YOUR_CLIENT_SECRET --allow-duplicate`
+
+    where `maya.csv` is as follows:
+
+   |asset_file                    |hero_file|
+   |------------------------------|---------|
+   |/path/to/your/character.zip   |Hero.ma  |
+
+    `hero_file` is the Maya filename inside the zip, not the path the worker logs after unzip. Omit the column (or leave it blank) if the zip has a single root `.ma` / `.mb`.
+
+    Use `--dry-run` first to confirm `uploadSettingsJsonString` includes `heroFile` without uploading.
+
+3. Uploading every file in a folder (including zipped Maya packages) with default console settings:
+
+    `python upload.py --path /path/to/your/maya_zips --key YOUR_API_KEY --client-id YOUR_CLIENT_ID --client-secret YOUR_CLIENT_SECRET --allow-duplicate`
+
+    `--path` can also point at a single file. No CSV is required. Each file is uploaded with the same default `uploadSettingsJsonString` the console sends. Leave `hero_file` to the worker: zipped Maya packages are treated as models, and the worker picks the root `.ma` / `.mb`. Use a CSV when you need to set `hero_file` per zip.
 
